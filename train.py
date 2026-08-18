@@ -89,7 +89,10 @@ def main() -> None:
     print_device_report()
     device = get_device()
 
-    df = add_input_text(load_frame(args.data))
+    try:
+        df = add_input_text(load_frame(args.data))
+    except FileNotFoundError as exc:
+        raise SystemExit(str(exc)) from exc
     if args.max_samples and len(df) > args.max_samples:
         df = df.sample(n=args.max_samples, random_state=args.seed).reset_index(drop=True)
 

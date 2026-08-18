@@ -7,7 +7,7 @@ import torch
 from sklearn.model_selection import train_test_split
 from torch.utils.data import Dataset
 
-from diagbert.config import MAX_LENGTH, SEED, VAL_RATIO, build_input_text
+from diagbert.config import MAX_LENGTH, REQUIRED_COLUMNS, SEED, VAL_RATIO, build_input_text
 
 
 class AccidentDataset(Dataset):
@@ -33,9 +33,25 @@ class AccidentDataset(Dataset):
         return item
 
 
+def _read_csv(path: Path) -> pd.DataFrame:
+    last_error: Exception | None = None
+    for encoding in ("utf-8-sig", "utf-8", "cp949"):
+        try:
+            return pd.read_csv(path, encoding=encoding)
+        except UnicodeDecodeError as exc:
+            last_error = exc
+    raise ValueError(f"CSV 인코딩을 읽지 못했습니다: {path}") from last_error
+
+
 def load_frame(path: Path) -> pd.DataFrame:
-    df = pd.read_csv(path, encoding="utf-8-sig")
-    required = {"사고내용", "사고유형코드", "진단코드"}
+    path = Path(path)
+    if not path.exists():
+        raise FileNotFoundError(
+            f"학습 데이터가 없습니다: {path}\n"
+            "샘플 CSV를 받은 뒤 data/ 아래에 두고 다시 실행하세요."
+        )
+    df = _read_csv(path)
+    required = set(REQUIRED_COLUMNS)
     missing = required - set(df.columns)
     if missing:
         raise ValueError(f"CSV에 필요한 컬럼이 없습니다: {sorted(missing)}")
